@@ -36,6 +36,8 @@ def _sha256_bytes(data: bytes) -> str:
 def build_briefly(
     input_path: Path | None = None,
     output_dir: Path | None = None,
+    browser_smoke: bool = False,
+    screenshots_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Apply Slices 1-3 in order, write index.html + briefly-2.9.3.html, and verify."""
     src_path = Path(input_path) if input_path is not None else _find_default_input()
@@ -55,9 +57,6 @@ def build_briefly(
     html, counts_ver = apply_version(html)
     all_counts["part1_version"] = counts_ver
 
-    # Apply UI before engine: Slice 2's `social source retry eligibility` prefixes
-    # `sourceCanRetry` in a way that breaks Slice 3's `U7_source_can_retry` anchor
-    # if Slice 2 runs first; running UI then engine keeps every anchor count == 1.
     html, counts_ui = apply_social_ui(html)
     all_counts["part2_social_ui"] = counts_ui
 
@@ -81,7 +80,13 @@ def build_briefly(
     byte_identical = index_raw == copy_raw
     assert byte_identical, "index.html and briefly-2.9.3.html are not byte-identical!"
 
-    report = verify_html(src_path, index_path, part1_only_bytes=part1_only_bytes)
+    report = verify_html(
+        src_path,
+        index_path,
+        part1_only_bytes=part1_only_bytes,
+        browser_smoke=browser_smoke,
+        screenshots_dir=screenshots_dir,
+    )
     report["byte_identical_copy"] = {
         "passed": byte_identical,
         "index_bytes": len(index_raw),
@@ -97,9 +102,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, default=None, help="Path to input app_shd6ruzly9.html")
     parser.add_argument("--out-dir", type=Path, default=None, help="Output directory for index.html and briefly-2.9.3.html")
+    parser.add_argument("--browser-smoke", action="store_true", help="Run full Playwright browser acceptance checks")
+    parser.add_argument("--screenshots-dir", type=Path, default=None, help="Directory for accept_*.png screenshots")
     args = parser.parse_args(argv)
 
-    report = build_briefly(input_path=args.input, output_dir=args.out_dir)
+    report = build_briefly(
+        input_path=args.input,
+        output_dir=args.out_dir,
+        browser_smoke=args.browser_smoke,
+        screenshots_dir=args.screenshots_dir,
+    )
 
     b = report["bytes"]
     print(f"Input bytes:       {b['input']:,}")
